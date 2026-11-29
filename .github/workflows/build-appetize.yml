@@ -6,46 +6,91 @@ on:
   workflow_dispatch:
 
 jobs:
-  ios-simulator-build:
+  build-ios-simulator:
     runs-on: macos-15
     permissions:
       contents: read
     steps:
-      - name: Checkout sources
+      - name: Download repository files
         uses: actions/checkout@v4
 
-      - name: Build iOS Simulator .app
+      - name: Check Xcode and source files
         shell: bash
         run: |
           set -euo pipefail
+          xcodebuild -version
+          if [ -d SimpleTasks_Project/SimpleTasks ]; then
+            echo "APP_ROOT=SimpleTasks_Project" >> "$GITHUB_ENV"
+          elif [ -d SimpleTasks ]; then
+            echo "APP_ROOT=." >> "$GITHUB_ENV"
+          else
+            echo "ERROR: No SimpleTasks source folder found. Upload the unzipped project files." >&2
+            exit 1
+          fi
+          test -f "${GITHUB_WORKSPACE}/SimpleTasks_Project/SimpleTasks/TodoModel.xcdatamodeld/TodoModel.xcdatamodel/contents" || test -f "${GITHUB_WORKSPACE}/SimpleTasks/TodoModel.xcdatamodeld/TodoModel.xcdatamodel/contents"
+
+      - name: Install XcodeGen
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! command -v xcodegen >/dev/null 2>&1; then
+            brew install xcodegen
+          fi
+          xcodegen --version
+
+      - name: Regenerate Xcode project (fix old project format)
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$APP_ROOT"
+          cat > project.yml <<'PROJECT'
+          name: SimpleTasks
+          options:
+            deploymentTarget:
+              iOS: "15.0"
+            projectFormat: xcode14_0
+          packages:
+            SnapKit:
+              url: https://github.com/SnapKit/SnapKit.git
+              exactVersion: "5.7.1"
+          targets:
+            SimpleTasks:
+              type: application
+              platform: iOS
+              sources:
+                - path: SimpleTasks
+                  excludes:
+                    - Info.plist
+              settings:
+                base:
+                  PRODUCT_BUNDLE_IDENTIFIER: com.example.SimpleTasks
+                  INFOPLIST_FILE: SimpleTasks/Info.plist
+                  GENERATE_INFOPLIST_FILE: NO
+                  SWIFT_VERSION: "5.0"
+                  IPHONEOS_DEPLOYMENT_TARGET: "15.0"
+                  TARGETED_DEVICE_FAMILY: "1"
+              dependencies:
+                - package: SnapKit
+          schemes:
+            SimpleTasks:
+              build:
+                targets:
+                  SimpleTasks: all
+              run:
+                config: Debug
+          PROJECT
+          xcodegen generate --spec project.yml
+          xcodebuild -list -project SimpleTasks.xcodeproj
+
+      - name: Build Simulator app
+        shell: bash
+        run: |
+          set -o pipefail
           xcodebuild \
-            -project SimpleTasks_Project/SimpleTasks.xcodeproj \
+            -project "$APP_ROOT/SimpleTasks.xcodeproj" \
             -scheme SimpleTasks \
             -configuration Debug \
             -sdk iphonesimulator \
             -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath "$GITHUB_WORKSPACE/DerivedData" \
+            -derivedDataPath "$RUNNER_TEMP/SimpleTasksDerivedData" \
             CODE_SIGNING_ALLOWED=NO \
-            ARCHS=arm64 \
-            ONLY_ACTIVE_ARCH=NO \
-            build
-
-      - name: Package .app for Appetize
-        shell: bash
-        run: |
-          set -euo pipefail
-          APP_DIR="$GITHUB_WORKSPACE/DerivedData/Build/Products/Debug-iphonesimulator"
-          test -d "$APP_DIR/SimpleTasks.app" || { echo 'No .app produced'; exit 1; }
-          test -f "$APP_DIR/SimpleTasks.app/SimpleTasks" || { echo 'No executable produced'; exit 1; }
-          mkdir -p "$GITHUB_WORKSPACE/output"
-          cd "$APP_DIR"
-          /usr/bin/zip -qry "$GITHUB_WORKSPACE/output/SimpleTasks_Appetize.zip" SimpleTasks.app
-          /usr/bin/unzip -l "$GITHUB_WORKSPACE/output/SimpleTasks_Appetize.zip" | head -30
-
-      - name: Attach compiled ZIP to workflow
-        uses: actions/upload-artifact@v4
-        with:
-          name: Appetize_Compiled_App
-          path: output/SimpleTasks_Appetize.zip
-          if-no-files-found: error
-          retention-days: 7
