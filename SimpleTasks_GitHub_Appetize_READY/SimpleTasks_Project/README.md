@@ -6,11 +6,11 @@ A deliberately small iOS app suitable for a classroom demo. No SwiftUI, storyboa
 
 1. Unzip the project.
 2. Double-click `SimpleTasks.xcodeproj` (open the PROJECT, not a single Swift file).
-3. Let Xcode resolve the **SnapKit 5.7.1** Swift package from GitHub (internet is required the first time).
+3. Let Xcode resolve the **SnapKit 5.6.0** Swift package from GitHub (internet is required the first time).
 4. Select an iPhone simulator and press **Cmd + R**.
 5. If requested for a real iPhone, choose a Signing Team in the target's Signing & Capabilities. A simulator does not require a paid developer account.
 
-Compatible project format: **Xcode 14**, deployment target: **iOS 15.0**. The project uses Swift 5 and pins SnapKit to 5.7.1 to avoid the Xcode 26 requirement of SnapKit 6.
+Compatible project format: **Xcode 14**, deployment target: **iOS 15.0**. The project uses Swift 5 and pins SnapKit to 5.6.0 to avoid the Xcode 26 requirement of SnapKit 6.
 
 ## Five-minute presentation
 

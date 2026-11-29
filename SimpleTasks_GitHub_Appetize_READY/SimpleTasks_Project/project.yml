@@ -6,7 +6,7 @@ options:
 packages:
   SnapKit:
     url: https://github.com/SnapKit/SnapKit.git
-    exactVersion: "5.7.1"
+    exactVersion: "5.6.0"
 targets:
   SimpleTasks:
     type: application

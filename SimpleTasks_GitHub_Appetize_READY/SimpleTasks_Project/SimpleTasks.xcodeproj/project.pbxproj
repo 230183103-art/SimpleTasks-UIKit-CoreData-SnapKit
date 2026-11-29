@@ -167,7 +167,7 @@
         A1000000000000000000001E /* XCRemoteSwiftPackageReference "SnapKit" */ = {
             isa = XCRemoteSwiftPackageReference;
             repositoryURL = "https://github.com/SnapKit/SnapKit.git";
-            requirement = { kind = exactVersion; version = 5.7.1; };
+            requirement = { kind = exactVersion; version = 5.6.0; };
         };
 /* End XCRemoteSwiftPackageReference section */
 
