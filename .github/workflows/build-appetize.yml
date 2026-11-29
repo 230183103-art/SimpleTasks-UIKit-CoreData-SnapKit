@@ -1,4 +1,4 @@
-name: Build .app for Appetize
+name: Build .app for Appetize (auto-find project)
 
 on:
   push:
@@ -6,30 +6,36 @@ on:
   workflow_dispatch:
 
 jobs:
-  build-ios-simulator:
+  build:
     runs-on: macos-15
     permissions:
       contents: read
     steps:
-      - name: Download repository files
+      - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Check Xcode and source files
+      - name: Find project automatically
         shell: bash
         run: |
           set -euo pipefail
+          echo "Xcode version:"
           xcodebuild -version
-          if [ -d SimpleTasks_Project/SimpleTasks ]; then
-            echo "APP_ROOT=SimpleTasks_Project" >> "$GITHUB_ENV"
-          elif [ -d SimpleTasks ]; then
-            echo "APP_ROOT=." >> "$GITHUB_ENV"
-          else
-            echo "ERROR: No SimpleTasks source folder found. Upload the unzipped project files." >&2
+          echo "Files:"
+          find . -maxdepth 6 -type f | head -120
+          MODEL=$(find "$GITHUB_WORKSPACE" -type f -path '*/SimpleTasks/TodoModel.xcdatamodeld/TodoModel.xcdatamodel/contents' -print -quit)
+          if [[ -z "$MODEL" ]]; then
+            echo 'ERROR: TodoModel.xcdatamodeld was not found in the repository.' >&2
             exit 1
           fi
-          test -f "${GITHUB_WORKSPACE}/SimpleTasks_Project/SimpleTasks/TodoModel.xcdatamodeld/TodoModel.xcdatamodel/contents" || test -f "${GITHUB_WORKSPACE}/SimpleTasks/TodoModel.xcdatamodeld/TodoModel.xcdatamodel/contents"
+          SOURCE_DIR=$(dirname "$(dirname "$(dirname "$MODEL")")")
+          APP_ROOT=$(dirname "$SOURCE_DIR")
+          test -f "$SOURCE_DIR/AppDelegate.swift"
+          test -f "$SOURCE_DIR/DataStore.swift"
+          echo "Found source directory: $SOURCE_DIR"
+          echo "Found Xcode project directory: $APP_ROOT"
+          echo "APP_ROOT=$APP_ROOT" >> "$GITHUB_ENV"
 
-      - name: Install XcodeGen
+      - name: Install XcodeGen if missing
         shell: bash
         run: |
           set -euo pipefail
@@ -38,7 +44,7 @@ jobs:
           fi
           xcodegen --version
 
-      - name: Regenerate Xcode project (fix old project format)
+      - name: Generate a clean Xcode project
         shell: bash
         run: |
           set -euo pipefail
@@ -69,6 +75,7 @@ jobs:
                   SWIFT_VERSION: "5.0"
                   IPHONEOS_DEPLOYMENT_TARGET: "15.0"
                   TARGETED_DEVICE_FAMILY: "1"
+                  CODE_SIGNING_ALLOWED: NO
               dependencies:
                 - package: SnapKit
           schemes:
@@ -79,18 +86,62 @@ jobs:
               run:
                 config: Debug
           PROJECT
-          xcodegen generate --spec project.yml
-          xcodebuild -list -project SimpleTasks.xcodeproj
+          xcodegen generate --spec project.yml | tee "$GITHUB_WORKSPACE/xcodegen.log"
+          xcodebuild -list -project SimpleTasks.xcodeproj | tee "$GITHUB_WORKSPACE/project-info.log"
 
-      - name: Build Simulator app
+      - name: Build iOS Simulator app
         shell: bash
         run: |
           set -o pipefail
+          cd "$APP_ROOT"
           xcodebuild \
-            -project "$APP_ROOT/SimpleTasks.xcodeproj" \
+            -project SimpleTasks.xcodeproj \
             -scheme SimpleTasks \
             -configuration Debug \
             -sdk iphonesimulator \
             -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath "$RUNNER_TEMP/SimpleTasksDerivedData" \
             CODE_SIGNING_ALLOWED=NO \
+            build 2>&1 | tee "$GITHUB_WORKSPACE/build.log"
+
+      - name: Collect diagnostics on failure
+        if: failure()
+        shell: bash
+        run: |
+          echo "Failure occurred. The logs below and the artifact contain details."
+          find . -maxdepth 5 -name '*.log' -print
+          if [[ -f build.log ]]; then
+            grep -E -C 3 'error:|fatal error:|BUILD FAILED|Error Domain' build.log | tail -150 || true
+          fi
+
+      - name: Upload logs even when build fails
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Build_Log
+          path: |
+            build.log
+            xcodegen.log
+            project-info.log
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Package simulator .app
+        shell: bash
+        run: |
+          set -euo pipefail
+          APP="$RUNNER_TEMP/SimpleTasksDerivedData/Build/Products/Debug-iphonesimulator/SimpleTasks.app"
+          test -d "$APP" || { echo "ERROR: .app not found: $APP"; exit 1; }
+          test -f "$APP/SimpleTasks" || { echo "ERROR: missing compiled executable"; exit 1; }
+          mkdir -p "$GITHUB_WORKSPACE/output"
+          cd "$(dirname "$APP")"
+          /usr/bin/zip -qry "$GITHUB_WORKSPACE/output/SimpleTasks_Appetize.zip" SimpleTasks.app
+          /usr/bin/unzip -l "$GITHUB_WORKSPACE/output/SimpleTasks_Appetize.zip" | head -40
+
+      - name: Upload ZIP for Appetize
+        uses: actions/upload-artifact@v4
+        with:
+          name: Appetize_Compiled_App
+          path: output/SimpleTasks_Appetize.zip
+          if-no-files-found: error
+          retention-days: 7
