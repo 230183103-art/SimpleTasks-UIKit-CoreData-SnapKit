@@ -1,0 +1,34 @@
+name: SimpleTasks
+options:
+  deploymentTarget:
+    iOS: "15.0"
+  projectFormat: xcode14_0
+packages:
+  SnapKit:
+    url: https://github.com/SnapKit/SnapKit.git
+    exactVersion: "5.7.1"
+targets:
+  SimpleTasks:
+    type: application
+    platform: iOS
+    sources:
+      - path: SimpleTasks
+        excludes:
+          - Info.plist
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.SimpleTasks
+        INFOPLIST_FILE: SimpleTasks/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        SWIFT_VERSION: "5.0"
+        IPHONEOS_DEPLOYMENT_TARGET: "15.0"
+        TARGETED_DEVICE_FAMILY: "1"
+    dependencies:
+      - package: SnapKit
+schemes:
+  SimpleTasks:
+    build:
+      targets:
+        SimpleTasks: all
+    run:
+      config: Debug

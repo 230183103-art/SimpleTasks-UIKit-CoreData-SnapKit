@@ -1,0 +1,12 @@
+БРО, ЭТО ИСХОДНИКИ + АВТОМАТИЧЕСКАЯ СБОРКА, А НЕ САМ .app!
+
+ПРОЩЕ ВСЕГО, ЕСЛИ ПРОЕКТ УЖЕ НА GITHUB:
+1) Открой файл .github/workflows/build-appetize.yml в своем GitHub.
+2) Замени все его содержимое текстом из нового build-appetize.yml.
+3) Нажми Commit changes.
+4) В Actions дождись зеленой галочки.
+5) Скачай Artifacts -> Appetize_Compiled_App.
+6) Распакуй архив GitHub, внутри будет SimpleTasks_Appetize.zip.
+7) Именно SimpleTasks_Appetize.zip загрузи на appetize.io.
+
+Если не получилось, скачай Build_Log -> build.log и пришли ошибку.
