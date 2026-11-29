@@ -19,7 +19,7 @@ jobs:
         run: |
           set -euo pipefail
           xcodebuild \
-            -project SimpleTasks.xcodeproj \
+            -project SimpleTasks_Project/SimpleTasks.xcodeproj \
             -scheme SimpleTasks \
             -configuration Debug \
             -sdk iphonesimulator \
